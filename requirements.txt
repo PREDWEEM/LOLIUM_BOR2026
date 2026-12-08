@@ -12,4 +12,4 @@ xlrd>=2.0.1,<3
 openpyxl>=3.1,<4
 Authlib>=1.3.2
 httpx>=0.24.1
-lolium-comun @ git+https://github.com/PREDWEEM/LOLIUM-COMUN@f9da1cce979327cbd0a80c1bf25ef1796fce2641  # v1.19.0
+lolium-comun @ git+https://github.com/PREDWEEM/LOLIUM-COMUN@bf20cf9715d5cc784ed8e0713ec9303fbfa5bb62  # v1.19.0
