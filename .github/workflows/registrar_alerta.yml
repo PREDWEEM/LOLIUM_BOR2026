@@ -1,0 +1,51 @@
+name: Registrar alerta emitida
+
+# Guarda en data/registro_alertas/alertas_<año>.csv la alerta que muestra la app con el clima del repositorio
+# (lolium_comun.registro). Corre después de cada actualización del clima y, de respaldo, una vez por día.
+on:
+  workflow_run:
+    workflows: ["Actualizar SIGA Bordenave y ECMWF ENS"]
+    types: [completed]
+  schedule:
+    - cron: "43 13 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: registrar-alerta
+  cancel-in-progress: false
+
+jobs:
+  registrar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Instalar dependencias
+        run: python -m pip install --disable-pip-version-check -r requirements.txt
+      - name: Registrar la alerta
+        run: python -m lolium_comun.registro app_emergenciacombinado.py
+      - name: Publicar el registro
+        run: |
+          if [ -z "$(git status --porcelain -- data/registro_alertas)" ]; then
+            echo "Sin cambios en el registro."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898341+github-actions[bot]@users.noreply.github.com"
+          git add data/registro_alertas
+          git commit -m "Registra la alerta emitida"
+          for intento in 1 2 3; do
+            git pull --rebase --quiet origin main && git push --quiet origin HEAD:main && exit 0
+            sleep 10
+          done
+          echo "No se pudo publicar el registro." >&2
+          exit 1
