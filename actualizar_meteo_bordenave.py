@@ -501,36 +501,50 @@ def obtener_siga_dataframe(
             errores.append(f"SIGA remoto: {error}")
             print(f"⚠️ Falló la consulta remota SIGA: {error}")
 
+    # Sin SIGA remoto: se UNEN la caché (lo último que se bajó de SIGA) y el archivo local (respaldo subido a mano).
+    # Antes se usaba primero el archivo local y se sobrescribía la caché con él: con un archivo viejo (A872817.xls,
+    # hasta el 06/07/2026) se perdían los datos de la estación de julio a octubre cada vez que SIGA no respondía.
+    partes: list[tuple[pd.DataFrame, str]] = []
+    if ARCHIVO_SIGA_CACHE.exists() and archivo_forzado is None:
+        try:
+            print("📦 Leyendo caché observado de SIGA Bordenave.")
+            cache = asegurar_columnas(pd.read_csv(ARCHIVO_SIGA_CACHE))
+            cache["Fecha"] = pd.to_datetime(cache["Fecha"], errors="coerce").dt.strftime("%Y-%m-%d")
+            partes.append((cache.dropna(subset=["Fecha"]), "SIGA_cache"))
+        except Exception as error:
+            errores.append(f"Caché SIGA: {error}")
+            print(f"⚠️ Falló la caché SIGA: {error}")
+
     archivo_local = buscar_archivo_siga_local(archivo_forzado)
     if archivo_local is not None:
         try:
             print(f"📄 Leyendo respaldo SIGA local: {archivo_local}")
             tabla = leer_tabla_siga_local(archivo_local)
-            df = normalizar_dataframe_siga(
+            local = normalizar_dataframe_siga(
                 tabla,
                 fecha_limite_exclusiva=fecha_fin + timedelta(days=1),
             )
-            escribir_csv_atomico(df, ARCHIVO_SIGA_CACHE)
-            return df, f"SIGA_local:{archivo_local.name}"
+            partes.append((local, f"SIGA_local:{archivo_local.name}"))
         except Exception as error:
             errores.append(f"SIGA local: {error}")
             print(f"⚠️ Falló el archivo SIGA local: {error}")
 
-    if ARCHIVO_SIGA_CACHE.exists():
-        try:
-            print("📦 Utilizando caché observado de SIGA Bordenave.")
-            cache = pd.read_csv(ARCHIVO_SIGA_CACHE)
-            cache = asegurar_columnas(cache)
-            cache["Fecha_dt"] = pd.to_datetime(cache["Fecha"], errors="coerce")
-            cache = cache.dropna(subset=["Fecha_dt"])
-            cache = cache.loc[
-                cache["Fecha_dt"].dt.date < fecha_fin + timedelta(days=1)
-            ].copy()
-            cache["Fecha"] = cache["Fecha_dt"].dt.strftime("%Y-%m-%d")
-            cache = cache.drop(columns=["Fecha_dt"])
-            return asegurar_columnas(cache), "SIGA_cache"
-        except Exception as error:
-            errores.append(f"Caché SIGA: {error}")
+    if partes:
+        # en fechas repetidas manda la caché (bajada de SIGA más recientemente); el resto suma fechas
+        df = (
+            pd.concat([d for d, _ in partes], ignore_index=True)
+            .drop_duplicates(subset=["Fecha"], keep="first")
+            .sort_values("Fecha")
+            .reset_index(drop=True)
+        )
+        df = df.loc[pd.to_datetime(df["Fecha"]).dt.date < fecha_fin + timedelta(days=1)].copy()
+        df = asegurar_columnas(df)
+        # la caché solo crece: nunca se reemplaza por una serie con menos fechas
+        if len(df) >= len(partes[0][0]) or partes[0][1] != "SIGA_cache":
+            escribir_csv_atomico(df, ARCHIVO_SIGA_CACHE)
+        origen = "+".join(n for _, n in partes)
+        print(f"✅ SIGA sin conexión: {len(df)} días observados de {origen} (último {df['Fecha'].max()}).")
+        return df, origen
 
     raise RuntimeError("No fue posible obtener datos SIGA. " + " | ".join(errores))
 
