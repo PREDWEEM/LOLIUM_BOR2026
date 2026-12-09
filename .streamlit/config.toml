@@ -1,7 +1,7 @@
 # Tema visual de PREDWEEM (verde de la web y tipografía Inter). Lo comparten todas las apps de Lolium.
 [theme]
 base = "light"
-primaryColor = "#1a5f3f"
+primaryColor = "#198754"
 backgroundColor = "#f4f5f1"
 secondaryBackgroundColor = "#f0f2ee"
 textColor = "#17201b"
