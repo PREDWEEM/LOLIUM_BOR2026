@@ -1,9 +1,9 @@
 {
-  "ejecucion_utc": "2026-12-24T17:25:02+00:00",
+  "ejecucion_utc": "2026-12-24T23:17:43+00:00",
   "sitio": "Bordenave / INTA",
   "latitud": -37.85,
   "longitud": -63.02,
-  "estado_siga": "SIGA_remoto",
+  "estado_siga": "SIGA_cache+SIGA_local:A872817.xls",
   "ultima_observacion_siga": "2026-10-01",
   "huecos_siga": [
     "2026-06-04",
